@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#667eea">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Masarif">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='48' fill='%23667eea'/%3E%3Ctext x='50%25' y='55%25' font-size='100' text-anchor='middle' fill='white'%3E💰%3C/text%3E%3C/svg%3E">
+<title>Gestion Masarif</title>
+</head>
+<body>
+<div id="app"></div>
+
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; }
+.container { min-height: 100vh; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 1.5rem 1rem; }
+.max-width { max-width: 500px; margin: 0 auto; }
+.glass { background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.2); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1); }
+.glass-white { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.4); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08); }
+input, select { background: rgba(255, 255, 255, 0.9); border: 1px solid rgba(102, 126, 234, 0.2); border-radius: 12px; padding: 14px 18px; font-size: 17px; font-family: inherit; width: 100%; }
+input:focus, select:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1); }
+button { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none; border-radius: 12px; padding: 14px 28px; color: white; font-weight: 600; font-size: 17px; cursor: pointer; font-family: inherit; }
+button:active { transform: scale(0.98); }
+.delete-btn { background: rgba(239, 68, 68, 0.1); color: #ef4444; padding: 8px 14px; font-size: 20px; }
+.delete-btn:active { background: #ef4444; color: white; }
+.install-prompt { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: white; padding: 16px 24px; border-radius: 16px; box-shadow: 0 8px 32px rgba(0,0,0,0.2); z-index: 1000; max-width: 90%; display: none; animation: slideUp 0.3s ease-out; }
+@keyframes slideUp { from { transform: translate(-50%, 100px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+.install-btn { background: #667eea; color: white; border: none; padding: 12px 24px; border-radius: 12px; font-weight: 600; font-size: 15px; cursor: pointer; margin-right: 12px; }
+.install-btn:active { transform: scale(0.98); }
+.dismiss-btn { background: transparent; border: none; color: #6b7280; font-size: 15px; cursor: pointer; }
+</style>
+
+<script>
+const categories = [
+  { nom: 'Makla', icon: '🍽️', color: '#10b981' },
+  { nom: 'Transport', icon: '🚗', color: '#3b82f6' },
+  { nom: 'Factures', icon: '💡', color: '#f59e0b' },
+  { nom: 'Shopping', icon: '🛍️', color: '#ec4899' },
+  { nom: 'Santé', icon: '⚕️', color: '#ef4444' },
+  { nom: 'Loisirs', icon: '🎮', color: '#8b5cf6' },
+  { nom: 'Autre', icon: '📦', color: '#6b7280' }
+];
+
+// PWA Manifest
+const manifestData = {
+  name: 'Gestion Masarif - Suivi dyal flouss dyalek',
+  short_name: 'Masarif',
+  description: 'Application pour suivi dyal masarif o budget dyalek',
+  start_url: './',
+  display: 'standalone',
+  background_color: '#667eea',
+  theme_color: '#667eea',
+  orientation: 'portrait-primary',
+  icons: [
+    {
+      src: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"%3E%3Crect width="192" height="192" rx="48" fill="%23667eea"/%3E%3Ctext x="50%25" y="55%25" font-size="100" text-anchor="middle" fill="white"%3E💰%3C/text%3E%3C/svg%3E',
+      sizes: '192x192',
+      type: 'image/svg+xml',
+      purpose: 'any'
+    },
+    {
+      src: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"%3E%3Crect width="512" height="512" rx="128" fill="%23667eea"/%3E%3Ctext x="50%25" y="55%25" font-size="280" text-anchor="middle" fill="white"%3E💰%3C/text%3E%3C/svg%3E',
+      sizes: '512x512',
+      type: 'image/svg+xml',
+      purpose: 'maskable'
+    }
+  ]
+};
+
+const manifestBlob = new Blob([JSON.stringify(manifestData)], { type: 'application/json' });
+const manifestURL = URL.createObjectURL(manifestBlob);
+const link = document.createElement('link');
+link.rel = 'manifest';
+link.href = manifestURL;
+document.head.appendChild(link);
+
+class App {
+  constructor() {
+    this.salaire = 0;
+    this.depenses = [];
+    this.montant = '';
+    this.categorie = 'Makla';
+    this.note = '';
+    this.showForm = false;
+    this.filtreCategorie = 'Tout';
+    this.deferredPrompt = null;
+    this.loadData();
+    this.render();
+    this.initPWA();
+  }
+
+  initPWA() {
+    // Service Worker Registration
+    if ('serviceWorker' in navigator) {
+      const swCode = `
+        const CACHE_NAME = 'masarif-v1';
+        
+        self.addEventListener('install', (event) => {
+          self.skipWaiting();
+        });
+        
+        self.addEventListener('activate', (event) => {
+          event.waitUntil(clients.claim());
+        });
+        
+        self.addEventListener('fetch', (event) => {
+          event.respondWith(
+            caches.match(event.request).then((response) => {
+              return response || fetch(event.request).catch(() => {
+                return new Response('Offline', {
+                  headers: { 'Content-Type': 'text/plain' }
+                });
+              });
+            })
+          );
+        });
+      `;
+      
+      const swBlob = new Blob([swCode], { type: 'application/javascript' });
+      const swURL = URL.createObjectURL(swBlob);
+      
+      navigator.serviceWorker.register(swURL).then(() => {
+        console.log('✅ Service Worker registered');
+      }).catch(err => {
+        console.error('❌ SW registration failed:', err);
+      });
+    }
+
+    // Install Prompt Handler
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      this.deferredPrompt = e;
+      this.showInstallPrompt();
+    });
+
+    // Check if already installed
+    window.addEventListener('appinstalled', () => {
+      console.log('✅ App installed!');
+      this.deferredPrompt = null;
+      this.hideInstallPrompt();
+    });
+
+    // Check if running as standalone (already installed)
+    if (window.matchMedia('(display-mode: standalone)').matches) {
+      console.log('✅ Running as installed app');
+    }
+  }
+
+  showInstallPrompt() {
+    const promptDiv = document.createElement('div');
+    promptDiv.id = 'install-prompt';
+    promptDiv.className = 'install-prompt';
+    promptDiv.innerHTML = `
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <span style="font-size: 32px;">💰</span>
+        <div style="flex: 1;">
+          <p style="font-weight: 600; font-size: 15px; margin: 0 0 4px 0; color: #1f2937;">Installer Masarif</p>
+          <p style="font-size: 13px; margin: 0; color: #6b7280;">Ajouter à l'écran d'accueil</p>
+        </div>
+      </div>
+      <div style="margin-top: 12px; display: flex; justify-content: flex-end; gap: 12px;">
+        <button class="dismiss-btn" onclick="app.hideInstallPrompt()">Plus tard</button>
+        <button class="install-btn" onclick="app.installApp()">Installer</button>
+      </div>
+    `;
+    document.body.appendChild(promptDiv);
+    setTimeout(() => {
+      promptDiv.style.display = 'block';
+    }, 2000);
+  }
+
+  hideInstallPrompt() {
+    const prompt = document.getElementById('install-prompt');
+    if (prompt) {
+      prompt.style.display = 'none';
+      setTimeout(() => prompt.remove(), 300);
+    }
+  }
+
+  async installApp() {
+    if (!this.deferredPrompt) {
+      // Fallback instructions for iOS/browsers that don't support install prompt
+      alert('Pour installer l\'app:\n\niPhone/iPad:\n1. Click 📤 (Share)\n2. "Ajouter à l\'écran d\'accueil"\n\nAndroid:\n1. Menu ⋮\n2. "Installer l\'application"');
+      this.hideInstallPrompt();
+      return;
+    }
+
+    this.deferredPrompt.prompt();
+    const { outcome } = await this.deferredPrompt.userChoice;
+    
+    if (outcome === 'accepted') {
+      console.log('✅ User accepted install');
+    } else {
+      console.log('❌ User dismissed install');
+    }
+    
+    this.deferredPrompt = null;
+    this.hideInstallPrompt();
+  }
+
+  loadData() {
+    const savedSalaire = localStorage.getItem('salaire');
+    const savedDepenses = localStorage.getItem('depenses');
+    if (savedSalaire) this.salaire = parseFloat(savedSalaire);
+    if (savedDepenses) this.depenses = JSON.parse(savedDepenses);
+  }
+
+  saveData() {
+    localStorage.setItem('salaire', this.salaire.toString());
+    localStorage.setItem('depenses', JSON.stringify(this.depenses));
+  }
+
+  ajouterDepense() {
+    if (!this.montant || parseFloat(this.montant) <= 0) return;
+    const nouvelleDepense = {
+      id: Date.now(),
+      montant: parseFloat(this.montant),
+      categorie: this.categorie,
+      note: this.note,
+      date: new Date().toISOString()
+    };
+    this.depenses = [nouvelleDepense, ...this.depenses];
+    this.montant = '';
+    this.note = '';
+    this.showForm = false;
+    this.saveData();
+    this.render();
+  }
+
+  supprimerDepense(id) {
+    this.depenses = this.depenses.filter(d => d.id !== id);
+    this.saveData();
+    this.render();
+  }
+
+  formatDate(dateStr) {
+    const date = new Date(dateStr);
+    const aujourd = new Date();
+    const hier = new Date(aujourd);
+    hier.setDate(hier.getDate() - 1);
+    if (date.toDateString() === aujourd.toDateString()) return 'Aujourd\'hui';
+    if (date.toDateString() === hier.toDateString()) return 'Hier';
+    return date.toLocaleDateString('fr-MA', { day: 'numeric', month: 'short' });
+  }
+
+  getCategorieColor(nomCat) {
+    return categories.find(c => c.nom === nomCat)?.color || '#6b7280';
+  }
+
+  getCategorieIcon(nomCat) {
+    return categories.find(c => c.nom === nomCat)?.icon || '📦';
+  }
+
+  render() {
+    const totalDepenses = this.depenses.reduce((sum, d) => sum + d.montant, 0);
+    const reste = this.salaire - totalDepenses;
+    const pourcentageBudget = this.salaire > 0 ? Math.min((totalDepenses / this.salaire) * 100, 100) : 0;
+    const depensesParCategorie = categories.map(cat => ({
+      ...cat,
+      total: this.depenses.filter(d => d.categorie === cat.nom).reduce((sum, d) => sum + d.montant, 0),
+      count: this.depenses.filter(d => d.categorie === cat.nom).length
+    })).filter(c => c.total > 0);
+    const depensesFiltrees = this.filtreCategorie === 'Tout' ? this.depenses : this.depenses.filter(d => d.categorie === this.filtreCategorie);
+
+    document.getElementById('app').innerHTML = `
+      <div class="container">
+        <div class="max-width">
+          <div style="text-align: center; margin-bottom: 2.5rem;">
+            <h1 style="font-size: 40px; font-weight: 700; color: white; margin: 0 0 12px 0; text-shadow: 0 2px 10px rgba(0,0,0,0.2);">💰 Gestion Masarif</h1>
+            <p style="font-size: 18px; color: rgba(255,255,255,0.9); margin: 0;">Suivi dyal flouss dyalek</p>
+          </div>
+
+          <div class="glass" style="border-radius: 20px; padding: 2rem; margin-bottom: 1.5rem;">
+            <label style="display: block; font-size: 16px; color: rgba(255,255,255,0.9); margin-bottom: 12px; font-weight: 500; letter-spacing: 0.5px; text-transform: uppercase;">Salaire mensuel</label>
+            <div style="position: relative;">
+              <input type="number" id="salaireInput" value="${this.salaire || ''}" placeholder="0" style="font-size: 36px; font-weight: 700; padding: 16px; padding-right: 70px;" />
+              <span style="position: absolute; right: 20px; top: 50%; transform: translateY(-50%); font-size: 24px; font-weight: 600; color: #667eea;">DH</span>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 2rem;">
+            <div class="glass-white" style="border-radius: 20px; padding: 1.75rem; position: relative; overflow: hidden;">
+              <div style="position: absolute; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, #ef4444, #f87171);"></div>
+              <p style="font-size: 14px; color: #6b7280; margin: 0 0 8px 0; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase;">Total khsart</p>
+              <p style="font-size: 32px; font-weight: 700; margin: 0; color: #ef4444;">${Math.round(totalDepenses).toLocaleString()} <span style="font-size: 18px; font-weight: 600;">DH</span></p>
+              ${this.salaire > 0 ? `<div style="margin-top: 10px;"><div style="height: 8px; background: rgba(239, 68, 68, 0.1); border-radius: 4px; overflow: hidden;"><div style="height: 100%; width: ${pourcentageBudget}%; background: linear-gradient(90deg, #ef4444, #f87171);"></div></div><p style="font-size: 13px; color: #6b7280; margin: 6px 0 0 0;">${Math.round(pourcentageBudget)}% dyal budget</p></div>` : ''}
+            </div>
+            <div class="glass-white" style="border-radius: 20px; padding: 1.75rem; position: relative; overflow: hidden;">
+              <div style="position: absolute; top: 0; left: 0; right: 0; height: 4px; background: ${reste >= 0 ? 'linear-gradient(90deg, #10b981, #34d399)' : 'linear-gradient(90deg, #f59e0b, #fbbf24)'};"></div>
+              <p style="font-size: 14px; color: #6b7280; margin: 0 0 8px 0; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase;">Ba9i 3andek</p>
+              <p style="font-size: 32px; font-weight: 700; margin: 0; color: ${reste >= 0 ? '#10b981' : '#f59e0b'};">${Math.round(reste).toLocaleString()} <span style="font-size: 18px; font-weight: 600;">DH</span></p>
+            </div>
+          </div>
+
+          ${depensesParCategorie.length > 0 ? `
+            <div class="glass-white" style="border-radius: 20px; padding: 1.75rem; margin-bottom: 2rem;">
+              <h3 style="font-size: 18px; font-weight: 600; margin: 0 0 20px 0; color: #1f2937;">Masarif par catégorie</h3>
+              <div style="display: flex; flex-direction: column; gap: 16px;">
+                ${depensesParCategorie.sort((a, b) => b.total - a.total).map(cat => {
+                  const pourcentage = Math.round((cat.total / totalDepenses) * 100);
+                  const moyenne = Math.round(cat.total / cat.count);
+                  return `<div style="background: rgba(249, 250, 251, 0.5); border-radius: 12px; padding: 16px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                      <div style="display: flex; align-items: center; gap: 10px;">
+                        <span style="font-size: 26px;">${cat.icon}</span>
+                        <div><span style="font-size: 16px; font-weight: 600; color: #1f2937; display: block;">${cat.nom}</span>
+                        <span style="font-size: 13px; color: #6b7280;">${cat.count} fois • ~${moyenne} DH/fois</span></div>
+                      </div>
+                      <span style="font-size: 17px; font-weight: 700; color: ${cat.color};">${Math.round(cat.total).toLocaleString()} DH</span>
+                    </div>
+                    <div style="height: 8px; background: rgba(0,0,0,0.05); border-radius: 4px; overflow: hidden;">
+                      <div style="height: 100%; width: ${pourcentage}%; background: ${cat.color}; border-radius: 4px;"></div>
+                    </div>
+                    <p style="font-size: 13px; color: #6b7280; margin: 8px 0 0 0;">${pourcentage}% dyal total</p>
+                  </div>`;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+            <h3 style="font-size: 22px; font-weight: 700; margin: 0; color: white; text-shadow: 0 2px 10px rgba(0,0,0,0.2);">Masarif récents</h3>
+            <button id="toggleFormBtn" style="width: 52px; height: 52px; border-radius: 16px; padding: 0; font-size: 28px; ${this.showForm ? 'background: rgba(255, 255, 255, 0.2);' : ''}">${this.showForm ? '✕' : '+'}</button>
+          </div>
+
+          ${this.showForm ? `
+            <div class="glass-white" style="border-radius: 20px; padding: 2rem; margin-bottom: 1.5rem;">
+              <h4 style="font-size: 19px; font-weight: 600; margin: 0 0 20px 0; color: #1f2937;">Ajouter masruf</h4>
+              <div style="margin-bottom: 16px;">
+                <label style="display: block; font-size: 15px; color: #6b7280; margin-bottom: 8px; font-weight: 600;">MONTANT (DH)</label>
+                <input type="number" id="montantInput" value="${this.montant}" placeholder="0" style="font-size: 20px; padding: 16px;" />
+              </div>
+              <div style="margin-bottom: 16px;">
+                <label style="display: block; font-size: 15px; color: #6b7280; margin-bottom: 8px; font-weight: 600;">CATÉGORIE</label>
+                <select id="categorieSelect" style="font-size: 17px; padding: 16px;">${categories.map(cat => `<option value="${cat.nom}" ${this.categorie === cat.nom ? 'selected' : ''}>${cat.icon} ${cat.nom}</option>`).join('')}</select>
+              </div>
+              <div style="margin-bottom: 20px;">
+                <label style="display: block; font-size: 15px; color: #6b7280; margin-bottom: 8px; font-weight: 600;">NOTE</label>
+                <input type="text" id="noteInput" value="${this.note}" placeholder="Wach khsarti..." style="font-size: 17px; padding: 16px;" />
+              </div>
+              <button id="ajouterBtn" style="width: 100%; font-size: 18px; padding: 16px;">✓ Ajouter</button>
+            </div>
+          ` : ''}
+
+          ${this.depenses.length > 0 ? `<div style="margin-bottom: 16px;"><select id="filtreSelect" style="background: rgba(255, 255, 255, 0.25); color: white; font-weight: 600; font-size: 17px; padding: 16px;"><option value="Tout">🔍 Tout</option>${categories.map(cat => `<option value="${cat.nom}" ${this.filtreCategorie === cat.nom ? 'selected' : ''}>${cat.icon} ${cat.nom}</option>`).join('')}</select></div>` : ''}
+
+          <div style="display: flex; flex-direction: column; gap: 14px;">
+            ${depensesFiltrees.length === 0 ? `
+              <div class="glass-white" style="text-align: center; padding: 4rem 2rem; border-radius: 20px;">
+                <p style="font-size: 64px; margin: 0 0 16px 0;">${this.depenses.length === 0 ? '🎉' : '🔍'}</p>
+                <p style="font-size: 18px; margin: 0; color: #6b7280; font-weight: 500;">${this.depenses.length === 0 ? 'Mazal ma khsarti walo' : 'Makaynch masarif f had categorie'}</p>
+              </div>
+            ` : depensesFiltrees.map(depense => `
+              <div class="glass-white" style="border-radius: 16px; padding: 20px; display: flex; justify-content: space-between; align-items: center; border-left: 4px solid ${this.getCategorieColor(depense.categorie)};">
+                <div style="flex: 1;">
+                  <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
+                    <span style="font-size: 26px;">${this.getCategorieIcon(depense.categorie)}</span>
+                    <span style="font-size: 16px; font-weight: 600; color: ${this.getCategorieColor(depense.categorie)};">${depense.categorie}</span>
+                    <span style="font-size: 14px; color: #9ca3af;">•</span>
+                    <span style="font-size: 14px; color: #9ca3af; font-weight: 500;">${this.formatDate(depense.date)}</span>
+                  </div>
+                  ${depense.note ? `<p style="font-size: 15px; margin: 6px 0 0 36px; color: #6b7280; line-height: 1.5;">${depense.note}</p>` : ''}
+                </div>
+                <div style="display: flex; align-items: center; gap: 12px; margin-left: 12px;">
+                  <span style="font-size: 20px; font-weight: 700; color: #1f2937; white-space: nowrap;">${Math.round(depense.montant).toLocaleString()} <span style="font-size: 15px; font-weight: 600; color: #6b7280;">DH</span></span>
+                  <button class="delete-btn" data-id="${depense.id}" style="font-size: 22px; padding: 8px 14px;">✕</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          ${this.depenses.length > 0 ? `<div class="glass" style="margin-top: 2rem; padding: 1.25rem; border-radius: 16px; text-align: center;"><p style="font-size: 16px; color: rgba(255, 255, 255, 0.9); margin: 0; font-weight: 500;">${this.depenses.length} ${this.depenses.length === 1 ? 'dépense' : 'dépenses'} au total</p></div>` : ''}
+        </div>
+      </div>
+    `;
+
+    this.attachEventListeners();
+  }
+
+  attachEventListeners() {
+    const salaireInput = document.getElementById('salaireInput');
+    if (salaireInput) salaireInput.addEventListener('input', (e) => { this.salaire = parseFloat(e.target.value) || 0; this.saveData(); this.render(); });
+    
+    const toggleFormBtn = document.getElementById('toggleFormBtn');
+    if (toggleFormBtn) toggleFormBtn.addEventListener('click', () => { this.showForm = !this.showForm; this.render(); });
+    
+    const montantInput = document.getElementById('montantInput');
+    if (montantInput) montantInput.addEventListener('input', (e) => { this.montant = e.target.value; });
+    
+    const categorieSelect = document.getElementById('categorieSelect');
+    if (categorieSelect) categorieSelect.addEventListener('change', (e) => { this.categorie = e.target.value; });
+    
+    const noteInput = document.getElementById('noteInput');
+    if (noteInput) noteInput.addEventListener('input', (e) => { this.note = e.target.value; });
+    
+    const ajouterBtn = document.getElementById('ajouterBtn');
+    if (ajouterBtn) ajouterBtn.addEventListener('click', () => { this.ajouterDepense(); });
+    
+    const filtreSelect = document.getElementById('filtreSelect');
+    if (filtreSelect) filtreSelect.addEventListener('change', (e) => { this.filtreCategorie = e.target.value; this.render(); });
+    
+    document.querySelectorAll('.delete-btn').forEach(btn => {
+      btn.addEventListener('click', () => { this.supprimerDepense(parseInt(btn.getAttribute('data-id'))); });
+    });
+  }
+}
+
+const app = new App();
+</script>
+</body>
+</html>
